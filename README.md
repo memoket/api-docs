@@ -23,6 +23,9 @@ delivery, and signature verification.
 | Recent / sample events | `GET /v1/webhook-events/samples` |
 | Event delivery (outbound) | Memoket → subscriber URL (signed `POST`) |
 
+Additional management endpoints (update, test-fire, delivery log) are documented
+in Sections 2.5–2.7.
+
 ---
 
 ## Contents
@@ -72,8 +75,9 @@ GET https://api.memoket.ai/.well-known/oauth-authorization-server
 ```
 
 **Register a client** (Dynamic Client Registration, RFC 7591). `redirect_uris`
-must be pre-allow-listed by Memoket, or an `http` loopback address
-(`127.0.0.1` / `localhost` / `::1`):
+must be pre-allow-listed by Memoket, an `http` loopback address
+(`127.0.0.1` / `localhost` / `::1`), or — for native apps — a private-use
+URI scheme:
 
 ```
 POST /oauth/register
@@ -90,6 +94,9 @@ Content-Type: application/json
 ```
 
 → `{ "client_id": "...", "client_secret": "..." }`
+
+Public clients may register with `"token_endpoint_auth_method": "none"` — they
+receive **no `client_secret`** and must rely on PKCE alone.
 
 **Authorize** — send the user to sign in and consent. **PKCE (S256) is required.**
 
@@ -116,7 +123,7 @@ grant_type=authorization_code
 &code=<code>
 &redirect_uri=<redirect_uri>
 &client_id=<client_id>
-&client_secret=<client_secret>
+&client_secret=<client_secret>      # omit for public ("none") clients
 &code_verifier=<pkce_verifier>
 ```
 
@@ -133,15 +140,18 @@ grant_type=authorization_code
 
 - **access_token** — valid **1 hour**.
 - **refresh_token** — valid **90 days**. Refresh with
-  `grant_type=refresh_token&refresh_token=…&client_id=…&client_secret=…`.
+  `grant_type=refresh_token&refresh_token=…&client_id=…` (plus `client_secret`
+  for confidential clients; public clients omit it).
 - `email` identifies the connected account (used e.g. for connection labels).
 
 ### 1.2 Personal API token
 
 For direct integrations, a long-lived personal token (prefix `mtok_live_`) can be
 used in the same `Authorization: Bearer` header. Personal tokens are generated
-and revoked from the Memoket CLI / account settings. Both token types resolve to
-the same account and work against every endpoint in this document.
+and revoked from the Memoket CLI / account settings, are issued for up to
+**365 days**, and may be revoked automatically after **~90 days of inactivity**.
+Both token types resolve to the same account and work against every endpoint in
+this document.
 
 ---
 
@@ -161,7 +171,7 @@ Content-Type: application/json
 | Field | Type | Notes |
 |---|---|---|
 | `url` | string | **Required.** Must be **HTTPS** and publicly reachable. |
-| `events` | string[] | **Required.** Event types (Section 3). |
+| `events` | string[] | Event types to deliver (Section 3). The server accepts an empty or omitted list, but such an endpoint receives nothing until events are set — always pass the events you need. |
 
 **`200`:**
 
@@ -175,7 +185,8 @@ Content-Type: application/json
 }
 ```
 
-- **`endpoint_id`** — decimal string; used to delete the subscription.
+- **`endpoint_id`** — decimal string; identifies the subscription in the
+  endpoints below.
 - **`secret`** — HMAC signing secret (prefix `whsec_`), **returned only once**.
 
 ### 2.2 List subscriptions
@@ -231,6 +242,59 @@ Returns a **top-level JSON array** of event envelopes (Section 4):
   values, so individual field values (and in some cases their types) may differ
   from real deliveries — treat Section 4 as the authoritative payload reference.
 
+### 2.5 Update a subscription
+
+```
+PATCH /v1/webhooks/{endpoint_id}
+Content-Type: application/json
+
+{ "url": "https://your-app.example.com/hooks/new", "events": ["summary.completed"] }
+```
+
+**`200`:** `{ "item": { …updated subscription, same shape as list items… } }`
+
+> ⚠️ Treat this as a full update of the mutable fields: **always include
+> `events`** — omitting it clears the endpoint's event list.
+
+### 2.6 Send a test event
+
+```
+POST /v1/webhooks/{endpoint_id}/test
+```
+
+**`200`:** `{ "event_id": "evt_01KY7H7FYHWMGM5FYE5DG4MPNC", "queued": true }`
+
+Queues a `webhook.ping` test event to the endpoint's URL (signed like any real
+delivery). The attempt appears in the delivery log (2.7).
+
+### 2.7 List recent deliveries
+
+```
+GET /v1/webhooks/{endpoint_id}/deliveries
+```
+
+```json
+{
+  "items": [
+    {
+      "id": "2080277851302588416",
+      "endpoint_id": "2080277840846188544",
+      "event_id": "evt_01KY7H7FYHWMGM5FYE5DG4MPNC",
+      "event_type": "webhook.ping",
+      "status": 0,
+      "attempts": 1,
+      "last_error": "http_405",
+      "delivered_at": "",
+      "created_at": "2026-07-23T13:04:24Z"
+    }
+  ]
+}
+```
+
+- **`attempts`** / **`last_error`** — retry count and the most recent failure
+  reason (e.g. `http_405`, timeouts).
+- **`delivered_at`** — empty until a delivery succeeds.
+
 ---
 
 ## 3. Events
@@ -238,6 +302,7 @@ Returns a **top-level JSON array** of event envelopes (Section 4):
 | Event | When it fires |
 |---|---|
 | `summary.completed` | A recording's summary has finished processing. Fires for every recording that produces a summary record — including short recordings, whose `summaries[].content` may be a placeholder note rather than a generated summary. |
+| `webhook.ping` | Test event, sent only via `POST /v1/webhooks/{endpoint_id}/test`. |
 
 More event types may be added over time. Subscribe only to what you need.
 
@@ -254,7 +319,7 @@ Memoket sends an HTTP **POST** to your subscribed `url`.
 | `Content-Type` | `application/json` |
 | `X-Memoket-Event` | Event type, e.g. `summary.completed` |
 | `X-Memoket-Delivery` | Unique delivery id |
-| `X-Memoket-Timestamp` | Unix timestamp used in the signature |
+| `X-Memoket-Timestamp` | Unix timestamp (seconds) used in the signature |
 | `X-Memoket-Signature` | `sha256=<hex HMAC>` (Section 5) |
 
 ### 4.2 Body
@@ -266,7 +331,6 @@ Memoket sends an HTTP **POST** to your subscribed `url`.
   "created_at": "2026-07-21T07:27:36Z",
   "data": {
     "audio_id": "2079468251535941632",
-    "report_id": "2079468321245294592",
     "status": 1,
     "title": "Weekly sync: roadmap and priorities",
     "duration_ms": 126400,
@@ -279,27 +343,35 @@ Memoket sends an HTTP **POST** to your subscribed `url`.
 }
 ```
 
-**Envelope**
+**Envelope** — always present:
 
 | Field | Type | Description |
 |---|---|---|
 | `id` | string | Unique event id (de-duplicate on this). |
 | `type` | string | Event type. |
-| `created_at` | string (ISO 8601) | When generated. |
+| `created_at` | string (ISO 8601) | When the event was generated. |
 | `data` | object | Event-specific payload. |
 
-**`data` (for `summary.completed`)**
+**`data` (for `summary.completed`)** — only `audio_id` is guaranteed;
+**treat every other field as optional**. Fields are populated when the
+corresponding content is available and may be omitted otherwise (e.g. transcript
+and summaries load independently; `report_id` is absent for automatically
+analyzed recordings; `language` is omitted when unknown).
 
 | Field | Type | Description |
 |---|---|---|
-| `audio_id` | string | Recording id. |
-| `report_id` | string | Summary report id. |
-| `status` | integer | Processing status. |
-| `title` | string | Recording title. |
-| `duration_ms` | integer | Length in milliseconds. |
-| `recorded_at` | string (ISO 8601) | When recorded. |
-| `transcript` | object | `{ language, text, truncated, segments[] }`. |
-| `summaries` | array | `{ label, template_name, format, content }` — `format` is `html` or `markdown`. |
+| `audio_id` | string | Recording id. **Always present.** |
+| `report_id` | string, optional | Summary report id (absent for auto-analyzed recordings). |
+| `status` | integer, optional | Processing status. |
+| `title` | string, optional | Recording title. |
+| `duration_ms` | integer, optional | Length in milliseconds. |
+| `recorded_at` | string (ISO 8601), optional | When recorded. |
+| `transcript` | object, optional | `{ language?, text, truncated, segments[] }`. |
+| `summaries` | array, optional | `{ label, content, format?, template_name? }` — `format` is `html` or `markdown`. |
+
+Delivery payloads contain recording-derived content (transcript text and
+summaries). Treat them as user content: store securely, restrict retention, and
+avoid logging raw request bodies.
 
 ---
 
@@ -313,18 +385,20 @@ signature = "sha256=" + HMAC_SHA256(secret, timestamp + "." + raw_request_body)
 
 `timestamp` = the `X-Memoket-Timestamp` header; `raw_request_body` = the exact
 bytes received (don't re-serialize). Compare against `X-Memoket-Signature` with a
-constant-time comparison.
+constant-time comparison, checking length first.
 
 **Node.js**
 
 ```js
 const crypto = require('crypto');
-function verify(secret, headers, rawBody) {
-  const ts = headers['x-memoket-timestamp'];
-  const expected = 'sha256=' +
-    crypto.createHmac('sha256', secret).update(ts + '.' + rawBody).digest('hex');
-  return crypto.timingSafeEqual(
-    Buffer.from(expected), Buffer.from(headers['x-memoket-signature']));
+function verify(secret, headers, rawBody) {   // rawBody: Buffer
+  const ts = headers['x-memoket-timestamp'] || '';
+  const received = headers['x-memoket-signature'] || '';
+  const expected = 'sha256=' + crypto.createHmac('sha256', secret)
+    .update(ts + '.').update(rawBody).digest('hex');
+  const a = Buffer.from(expected);
+  const b = Buffer.from(received);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 ```
 
@@ -332,10 +406,12 @@ function verify(secret, headers, rawBody) {
 
 ```python
 import hmac, hashlib
-def verify(secret, headers, raw_body):
-    ts = headers["X-Memoket-Timestamp"]
+
+def verify(secret: str, headers: dict, raw_body: bytes) -> bool:
+    ts = headers.get("X-Memoket-Timestamp", "")
     mac = hmac.new(secret.encode(), (ts + ".").encode() + raw_body, hashlib.sha256)
-    return hmac.compare_digest("sha256=" + mac.hexdigest(), headers["X-Memoket-Signature"])
+    return hmac.compare_digest("sha256=" + mac.hexdigest(),
+                               headers.get("X-Memoket-Signature", ""))
 ```
 
 Optionally reject deliveries whose timestamp is too far from now to mitigate replay.
@@ -344,10 +420,16 @@ Optionally reject deliveries whose timestamp is too far from now to mitigate rep
 
 ## 6. Retries & reliability
 
-- Respond **2xx** quickly. Any non-2xx or timeout is a failure.
-- Failed deliveries are **retried automatically**; de-duplicate by the envelope
-  `id` and keep your handler idempotent.
-- Persistent failures increment `consecutive_failures` (visible via `GET /v1/webhooks`).
+- Respond **2xx** within the delivery timeout (**5 seconds**). Any non-2xx
+  response or timeout counts as a failure. Redirects are **not** followed.
+- Failed deliveries are retried automatically — up to **5 retries** after the
+  initial attempt, spaced at approximately **1 / 5 / 15 / 15 / 15 minutes**.
+- After **20 consecutive failures** the endpoint is automatically disabled.
+  Disabled endpoints still count toward the subscription quota until deleted.
+- Retries (and redeliveries) mean you may receive the same event more than once:
+  **de-duplicate by the envelope `id`** and keep your handler idempotent.
+- Delivery attempts and failure reasons are visible via
+  `GET /v1/webhooks/{endpoint_id}/deliveries` (Section 2.7).
 
 ---
 
@@ -359,9 +441,11 @@ Optionally reject deliveries whose timestamp is too far from now to mitigate rep
 
 | HTTP | `code` | Meaning |
 |---|---|---|
-| 400 | `bad_request` | Missing/invalid parameters. |
+| 400 | `bad_request` | Missing/invalid parameters (e.g. unknown event type). |
 | 401 | `unauthorized` | Missing or invalid Bearer token. |
 | 404 | `not_found` | Subscription id does not exist. |
+| 429 | `too_many_requests` | Subscription quota exceeded (Section 8). |
+| 5xx | `internal` | Transient server error — safe to retry. |
 
 OAuth endpoints return standard OAuth2 errors (`invalid_request`,
 `invalid_client`, `invalid_grant`, `invalid_redirect_uri`,
@@ -371,12 +455,13 @@ OAuth endpoints return standard OAuth2 errors (`invalid_request`,
 
 ## 8. Limits
 
-- **Max 5 active subscriptions per account** (`webhook endpoint limit reached` beyond that).
+- **Max 5 subscriptions per account.** All non-deleted endpoints count —
+  including automatically disabled ones — until deleted. Exceeding the quota
+  returns `429 too_many_requests`.
 - Subscription `url` must be **HTTPS** and publicly resolvable.
 - All data is **read-only**, scoped to the authenticated account.
-- Sensitive values (payment cards, government IDs, credentials, health
-  information) are redacted server-side before delivery.
 
 ---
 
-*All timestamps are UTC (ISO 8601). © Memoket Inc.*
+*All payload timestamps are ISO 8601 (UTC); the `X-Memoket-Timestamp` header
+uses Unix seconds. © Memoket Inc.*
