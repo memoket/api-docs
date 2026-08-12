@@ -1,43 +1,43 @@
-<svg width="1672" height="560" viewBox="0 0 1672 560" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc">
-  <title id="title">How a Memoket webhook integration works</title>
-  <desc id="desc">An application authorizes with OAuth, subscribes to an event, receives a signed webhook, verifies it, and processes the recording data.</desc>
-  <rect x="1" y="1" width="1670" height="558" rx="32" fill="#F7F1E4" stroke="#232B3A" stroke-width="2"/>
-  <path d="M138 280H1534" stroke="#232B3A" stroke-width="5" stroke-linecap="round"/>
-  <path d="M1514 262L1534 280L1514 298" stroke="#232B3A" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-  <g font-family="Verdana, DejaVu Sans, sans-serif" text-anchor="middle">
-    <g transform="translate(218 280)">
-      <circle r="62" fill="#232B3A"/>
-      <path d="M-25 -18H25M-25 0H15M-25 18H25" stroke="#F7F1E4" stroke-width="6" stroke-linecap="round"/>
-      <text y="112" fill="#232B3A" font-size="28" font-weight="700">YOUR APP</text>
-      <text y="147" fill="#596170" font-size="20">starts the connection</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 420" role="img" aria-labelledby="title desc">
+  <title id="title">Webhook integration in four steps</title>
+  <desc id="desc">Connect an account, create a webhook, verify the request, and process the event.</desc>
+
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif">
+    <g transform="translate(20 20)">
+      <rect width="330" height="150" rx="14" fill="#FFFFFF" stroke="#D0D7DE" stroke-width="2"/>
+      <rect x="22" y="20" width="46" height="32" rx="7" fill="#24292F"/>
+      <text x="45" y="42" text-anchor="middle" fill="#FFFFFF" font-size="16" font-weight="700">01</text>
+      <text x="22" y="105" fill="#202124" font-size="30" font-weight="700">Connect account</text>
     </g>
-    <g transform="translate(520 280)">
-      <circle r="62" fill="#6A00FF"/>
-      <path d="M-22 8V-5C-22-23-10-34 6-34C22-34 34-23 34-5V8" stroke="white" stroke-width="7" stroke-linecap="round"/>
-      <rect x="-34" y="5" width="68" height="48" rx="12" fill="white"/>
-      <circle cy="28" r="7" fill="#6A00FF"/>
-      <text y="112" fill="#232B3A" font-size="28" font-weight="700">AUTHORIZE</text>
-      <text y="147" fill="#596170" font-size="20">OAuth 2.1 + PKCE</text>
+
+    <path d="M365 95H395" stroke="#8C959F" stroke-width="5" stroke-linecap="round"/>
+    <path d="M385 84L397 95 385 106" fill="none" stroke="#8C959F" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <g transform="translate(410 20)">
+      <rect width="330" height="150" rx="14" fill="#FFFFFF" stroke="#D0D7DE" stroke-width="2"/>
+      <rect x="22" y="20" width="46" height="32" rx="7" fill="#24292F"/>
+      <text x="45" y="42" text-anchor="middle" fill="#FFFFFF" font-size="16" font-weight="700">02</text>
+      <text x="22" y="105" fill="#202124" font-size="30" font-weight="700">Create webhook</text>
     </g>
-    <g transform="translate(824 280)">
-      <circle r="62" fill="#F2A637"/>
-      <path d="M-30 -18H30V24H5L-13 40V24H-30V-18Z" fill="white"/>
-      <circle cx="-14" cy="3" r="5" fill="#F2A637"/><circle cy="3" r="5" fill="#F2A637"/><circle cx="14" cy="3" r="5" fill="#F2A637"/>
-      <text y="112" fill="#232B3A" font-size="28" font-weight="700">SUBSCRIBE</text>
-      <text y="147" fill="#596170" font-size="20">choose an event</text>
+
+    <path d="M575 187V217" stroke="#8C959F" stroke-width="5" stroke-linecap="round"/>
+    <path d="M564 207L575 219 586 207" fill="none" stroke="#8C959F" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <g transform="translate(410 250)">
+      <rect width="330" height="150" rx="14" fill="#FFFFFF" stroke="#D0D7DE" stroke-width="2"/>
+      <rect x="22" y="20" width="46" height="32" rx="7" fill="#24292F"/>
+      <text x="45" y="42" text-anchor="middle" fill="#FFFFFF" font-size="16" font-weight="700">03</text>
+      <text x="22" y="105" fill="#202124" font-size="30" font-weight="700">Verify request</text>
     </g>
-    <g transform="translate(1128 280)">
-      <circle r="62" fill="#169DB0"/>
-      <path d="M-31-7L-12 12L32-32M-30 22H31" stroke="white" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-      <text y="112" fill="#232B3A" font-size="28" font-weight="700">VERIFY</text>
-      <text y="147" fill="#596170" font-size="20">HMAC on raw bytes</text>
-    </g>
-    <g transform="translate(1430 280)">
-      <circle r="62" fill="#232B3A"/>
-      <path d="M-31-18L0 0L31-18M-31 18L0 0L31 18" stroke="#F7F1E4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
-      <text y="112" fill="#232B3A" font-size="28" font-weight="700">PROCESS</text>
-      <text y="147" fill="#596170" font-size="20">idempotently</text>
+
+    <path d="M395 325H365" stroke="#8C959F" stroke-width="5" stroke-linecap="round"/>
+    <path d="M375 314L363 325 375 336" fill="none" stroke="#8C959F" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <g transform="translate(20 250)">
+      <rect width="330" height="150" rx="14" fill="#F6F8FA" stroke="#D0D7DE" stroke-width="2"/>
+      <rect x="22" y="20" width="46" height="32" rx="7" fill="#24292F"/>
+      <text x="45" y="42" text-anchor="middle" fill="#FFFFFF" font-size="16" font-weight="700">04</text>
+      <text x="22" y="105" fill="#202124" font-size="30" font-weight="700">Process event</text>
     </g>
   </g>
-  <circle cx="368" cy="280" r="9" fill="#232B3A"/><circle cx="672" cy="280" r="9" fill="#232B3A"/><circle cx="976" cy="280" r="9" fill="#232B3A"/><circle cx="1280" cy="280" r="9" fill="#232B3A"/>
 </svg>
