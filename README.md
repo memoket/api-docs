@@ -570,6 +570,8 @@ and its tests, not a private account. Repeat the public check with
 
 ## License
 
+Copyright © 2026 Memoket Inc.
+
 Documentation and non-brand technical assets use
 [Apache-2.0](LICENSE). Brand and store assets are covered by the
 [asset notice](LICENSE-ASSETS.md).
