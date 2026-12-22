@@ -5,7 +5,13 @@ import path from "node:path";
 import process from "node:process";
 
 const root = process.cwd();
-const files = ["README.md", "CONTRIBUTING.md", "SECURITY.md"];
+const files = [
+  "README.md",
+  "CONTRIBUTING.md",
+  "SECURITY.md",
+  "LICENSE-ASSETS.md",
+  "agent-setup.md",
+];
 const errors = [];
 
 for (const file of files) {
